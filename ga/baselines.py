@@ -19,7 +19,7 @@ import itertools
 import random
 import time
 from dataclasses import dataclass
-from typing import List, Optional
+from typing import Callable, List, Optional
 
 from .problem import EvalCounter, KnapsackInstance, evaluate
 
@@ -42,8 +42,15 @@ class BaselineResult:
 
 # ---------------------------------------------------------------------------
 
-def brute_force(inst: KnapsackInstance, max_n: int = 22) -> BaselineResult:
-    """Duyệt toàn bộ 2^n tổ hợp. Chỉ dùng cho n nhỏ để kiểm chứng."""
+def brute_force(
+    inst: KnapsackInstance, max_n: int = 22,
+    on_progress: Optional[Callable[[int, int], None]] = None,
+) -> BaselineResult:
+    """Duyệt toàn bộ 2^n tổ hợp. Chỉ dùng cho n nhỏ để kiểm chứng.
+
+    `on_progress(đã_duyệt, giá_trị_tốt_nhất)` được gọi mỗi 65536 tổ hợp, dùng
+    cho demo hiển thị tiến trình; bỏ trống thì không ảnh hưởng gì.
+    """
     if inst.n > max_n:
         raise ValueError(f"vét cạn chỉ chạy với n <= {max_n}, instance có n = {inst.n}")
     t0 = time.perf_counter()
@@ -53,6 +60,8 @@ def brute_force(inst: KnapsackInstance, max_n: int = 22) -> BaselineResult:
     count = 0
     for combo in itertools.product((0, 1), repeat=inst.n):
         count += 1
+        if on_progress is not None and not count & 0xFFFF:
+            on_progress(count, best_value)
         weight = sum(w for g, w in zip(combo, inst.weights) if g)
         if weight > inst.capacity:
             continue
@@ -160,13 +169,18 @@ def random_search(inst: KnapsackInstance, budget: int, seed: int = 0) -> Baselin
     )
 
 
-def hill_climbing(inst: KnapsackInstance, budget: int, seed: int = 0) -> BaselineResult:
+def hill_climbing(
+    inst: KnapsackInstance, budget: int, seed: int = 0,
+    on_climb: Optional[Callable[[int, int, int, int], None]] = None,
+) -> BaselineResult:
     """Leo đồi lật bit, hết ngân sách thì thôi, kẹt thì khởi động lại.
 
     Lân cận của một lời giải là tập các lời giải khác nó đúng một bit. Thuật
     toán nhận ngay cải thiện đầu tiên tìm được (first improvement). Khi không
     còn hàng xóm nào tốt hơn thì đang ở cực trị địa phương, phải nhảy sang
-    điểm xuất phát ngẫu nhiên khác. So sánh với GA ở đây cho thấy đúng chỗ
+    điểm xuất phát ngẫu nhiên khác. `on_climb(lần_leo, giá_trị_cực_trị,
+    tốt_nhất_tới_nay, số_lần_gọi_fitness)` được gọi sau mỗi lần leo xong, dùng
+    cho demo. So sánh với GA ở đây cho thấy đúng chỗ
     mạnh của GA: quần thể và lai ghép giúp thoát bẫy cực trị địa phương.
     """
     t0 = time.perf_counter()
@@ -198,6 +212,8 @@ def hill_climbing(inst: KnapsackInstance, budget: int, seed: int = 0) -> Baselin
             best_value = cur_value
             best_genes = list(current)
             best_weight = sum(w for g, w in zip(best_genes, inst.weights) if g)
+        if on_climb is not None:
+            on_climb(restarts, cur_value, best_value, counter.count)
 
     return BaselineResult(
         "hill_climbing", best_value, best_weight,

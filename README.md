@@ -43,12 +43,22 @@ python demo.py --slow                      # chậm lại, hợp để quay vide
 python demo.py --instance kp_small         # bài n = 20, chạy được cả vét cạn
 python demo.py --pop 10 --mutation-scale 0 # cố ý để tham số kém, cho thấy hội tụ sớm
 python demo.py --no-pause                  # chạy một mạch, không chờ Enter
+python demo.py --menu                      # menu tương tác: chọn từng thuật toán, đổi tham số, chạy lại
+python demo.py --all                       # 5 cảnh GA rồi tới tham lam, leo đồi, vét cạn (dùng để quay video)
 ```
+
+Trong `--menu`: gõ `1` GA, `2` vét cạn, `3` leo đồi, `4` tham lam, `5` so sánh,
+`6` kịch bản 5 cảnh. Đổi tham số bằng cách gõ thẳng, ví dụ `pop=20 gens=40
+mutation=0`, `instance=kp_small`, `n=30 kind=uncorrelated`, `budget=2000`,
+`bf_n=16`. Gõ `p` xem toàn bộ tham số, `r` đặt lại, `q` thoát.
 
 ## 3. Cấu trúc thư mục
 
 ```
-demo.py                  demo trình chiếu, phần của TV4
+demo.py                  demo trình chiếu và menu tương tác, phần của TV4
+demo_menu.py             menu: chọn thuật toán, đổi tham số, chạy lại
+demo_algorithms.py       màn demo của tham lam, leo đồi, vét cạn
+demo_ui.py               màu ANSI, tiêu đề, thanh tiến trình dùng chung
 ga/problem.py            dữ liệu bài toán, cách mã hoá, hàm fitness
 ga/algorithm.py          GA: khởi tạo, chọn lọc, lai ghép, đột biến, tinh hoa
 ga/baselines.py          vét cạn, quy hoạch động, tham lam, leo đồi, ngẫu nhiên

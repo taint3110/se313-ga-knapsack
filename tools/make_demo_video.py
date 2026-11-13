@@ -1,6 +1,6 @@
 """Ghi hình phần demo thành video MP4, không cần phần mềm quay màn hình.
 
-Chạy `demo.py`, bắt toàn bộ những gì nó in ra, rồi vẽ lại từng dòng lên ảnh
+Chạy `demo.py --all` (5 cảnh GA rồi tham lam, leo đồi, vét cạn), bắt toàn bộ những gì nó in ra, rồi vẽ lại từng dòng lên ảnh
 theo kiểu gõ dần.
 
     python tools/make_demo_video.py
@@ -98,7 +98,7 @@ def parse_ansi(line: str) -> List[Tuple[str, Tuple[int, int, int]]]:
 
 def capture_demo(extra_args: List[str]) -> List[str]:
     """Chạy demo.py và lấy về từng dòng nó in ra."""
-    cmd = [sys.executable, str(ROOT / "demo.py"), "--no-pause", *extra_args]
+    cmd = [sys.executable, str(ROOT / "demo.py"), "--no-pause", "--all", *extra_args]
     proc = subprocess.run(
         cmd, cwd=ROOT, capture_output=True, text=True, encoding="utf-8",
         env={**os.environ, "PYTHONIOENCODING": "utf-8"},

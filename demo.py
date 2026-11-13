@@ -13,12 +13,12 @@ Cách chạy:
     python demo.py --instance kp_small  # bài n = 20, có cả vét cạn
     python demo.py --pop 20 --gens 40   # cố ý để tham số kém, cho thấy hội tụ sớm
     python demo.py --no-pause           # không chờ Enter, chạy một mạch
+    python demo.py --menu               # menu: GA, vét cạn, leo đồi, tham lam, đổi tham số
 """
 
 from __future__ import annotations
 
 import argparse
-import os
 import sys
 import time
 from pathlib import Path
@@ -35,6 +35,9 @@ from ga.baselines import (                                             # noqa: E
     random_search,
 )
 from ga.problem import KnapsackInstance, evaluate, make_instance       # noqa: E402
+from demo_ui import (                                                  # noqa: E402
+    BLUE, BOLD, DIM, GREEN, ORANGE, RESET, bar, pause, rule, scene,
+)
 
 INSTANCES = {
     "kp_small": dict(n=20, seed=1, kind="strongly_correlated"),
@@ -42,44 +45,6 @@ INSTANCES = {
     "kp_easy": dict(n=100, seed=7, kind="uncorrelated"),
     "kp_large": dict(n=500, seed=13, kind="strongly_correlated"),
 }
-
-WIDTH = 74
-
-# Mã màu ANSI. Trên Windows cần gọi os.system("") một lần để bật chế độ này.
-if os.name == "nt":
-    os.system("")
-BOLD = "\033[1m"
-DIM = "\033[2m"
-BLUE = "\033[38;5;33m"
-ORANGE = "\033[38;5;208m"
-GREEN = "\033[38;5;35m"
-RESET = "\033[0m"
-
-
-def rule(char: str = "─") -> None:
-    print(DIM + char * WIDTH + RESET)
-
-
-def scene(no: int, title: str) -> None:
-    print()
-    rule("━")
-    print(f"{BOLD}  CẢNH {no}. {title}{RESET}")
-    rule("━")
-
-
-def pause(enabled: bool, note: str = "Nhấn Enter để sang cảnh tiếp theo") -> None:
-    if not enabled:
-        return
-    try:
-        input(f"\n{DIM}   {note}{RESET}")
-    except EOFError:
-        pass
-
-
-def bar(fraction: float, width: int = 32) -> str:
-    filled = max(0, min(width, round(fraction * width)))
-    return "█" * filled + DIM + "·" * (width - filled) + RESET
-
 
 # ---------------------------------------------------------------------------
 
@@ -246,6 +211,21 @@ def scene_compare(
           "hai điều kiện đó.")
 
 
+def run_scripted(inst: KnapsackInstance, cfg: GAConfig, slow: float, pause_on: bool) -> None:
+    """Kịch bản 5 cảnh nối tiếp nhau."""
+    dp = dp_exact(inst)
+    print()
+    print(f"{BOLD}  GIẢI THUẬT TIẾN HOÁ VÀ ỨNG DỤNG{RESET}")
+    print("  Demo: giải bài toán Cái túi 0/1 bằng giải thuật di truyền")
+    print(f"  {DIM}Môn SE313 - Một số thuật toán thông minh{RESET}")
+
+    scene_problem(inst, pause_on)
+    scene_encoding(inst, pause_on)
+    res = scene_evolution(inst, cfg, dp.value, slow, pause_on)
+    scene_solution(inst, res, pause_on)
+    scene_compare(inst, res, dp, cfg.pop_size * (cfg.generations + 1), cfg.seed, pause_on)
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description="Demo GA cho bài toán cái túi 0/1")
     parser.add_argument("--instance", default="kp_main", choices=sorted(INSTANCES))
@@ -261,6 +241,10 @@ def main(argv=None) -> int:
                         choices=("one_point", "two_point", "uniform"))
     parser.add_argument("--slow", action="store_true",
                         help="chậm lại 0.18 giây mỗi mốc, hợp để quay video")
+    parser.add_argument("--all", action="store_true",
+                        help="sau 5 cảnh, chạy tiếp tham lam, leo đồi, vét cạn (dùng để quay video)")
+    parser.add_argument("--menu", action="store_true",
+                        help="menu tương tác: chọn từng thuật toán, đổi tham số, chạy lại")
     parser.add_argument("--no-pause", action="store_true",
                         help="không dừng chờ Enter giữa các cảnh")
     args = parser.parse_args(argv)
@@ -278,22 +262,25 @@ def main(argv=None) -> int:
         seed=args.seed,
         label="demo",
     )
-    dp = dp_exact(inst)
-    optimum = dp.value
-    budget = cfg.pop_size * (cfg.generations + 1)
-    pause_on = not args.no_pause
+    if args.menu:
+        from demo_menu import build_config, build_instance, run_menu
+
+        def scripted(state: dict) -> None:
+            run_scripted(build_instance(state), build_config(state),
+                         0.18 if state["slow"] else 0.0, True)
+
+        return run_menu(scripted)
+
     slow = 0.18 if args.slow else 0.0
+    run_scripted(inst, cfg, slow, not args.no_pause)
+    if args.all:
+        from demo_algorithms import demo_brute_force, demo_greedy, demo_hill_climbing
 
-    print()
-    print(f"{BOLD}  GIẢI THUẬT TIẾN HOÁ VÀ ỨNG DỤNG{RESET}")
-    print("  Demo: giải bài toán Cái túi 0/1 bằng giải thuật di truyền")
-    print(f"  {DIM}Môn SE313 - Một số thuật toán thông minh{RESET}")
-
-    scene_problem(inst, pause_on)
-    scene_encoding(inst, pause_on)
-    res = scene_evolution(inst, cfg, optimum, slow, pause_on)
-    scene_solution(inst, res, pause_on)
-    scene_compare(inst, res, dp, budget, cfg.seed, pause_on)
+        optimum = dp_exact(inst).value
+        demo_greedy(inst, optimum)
+        demo_hill_climbing(inst, optimum, cfg.pop_size * (cfg.generations + 1),
+                           cfg.seed, slow)
+        demo_brute_force(inst, optimum, 18, spec["kind"], spec["seed"])
     print()
     return 0
 
